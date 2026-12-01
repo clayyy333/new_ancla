@@ -21,12 +21,35 @@ local followConn=nil
 local followActive=false
 local followOrigin=nil
 local activeReturnToOrigin=nil
+local manualCheckpoint=nil
 local function stopFollow()
  followActive=false
  if followConn then followConn:Disconnect() followConn=nil end
 end
 local function gc()return pl.Character end
 local function grp()local c=gc()return c and c:FindFirstChild("HumanoidRootPart")end
+local flowEmoteGeneration=0
+local flowEmoteTrack,flowEmoteAnimation
+local function stopFlowEmote()
+ flowEmoteGeneration+=1
+ if flowEmoteTrack then pcall(function()flowEmoteTrack:Stop(0)flowEmoteTrack:Destroy()end)flowEmoteTrack=nil end
+ if flowEmoteAnimation then flowEmoteAnimation:Destroy()flowEmoteAnimation=nil end
+end
+local function playFlowEmote()
+ stopFlowEmote()local mine=flowEmoteGeneration
+ task.spawn(function()
+  local animationId="rbxassetid://110348711077449"
+  local ok,objects=pcall(function()return game:GetObjects(animationId)end)
+  if ok and type(objects)=="table"then for _,object in ipairs(objects)do local found=object:IsA("Animation")and object or object:FindFirstChildWhichIsA("Animation",true)if found and found.AnimationId~=""then animationId=found.AnimationId end object:Destroy()end end
+  local character=gc()local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+  if mine~=flowEmoteGeneration or not cE or not humanoid or not humanoid.Parent then return end
+  local animator=humanoid:FindFirstChildOfClass("Animator")if not animator then animator=Instance.new("Animator")animator.Parent=humanoid end
+  local animation=Instance.new("Animation")animation.AnimationId=animationId
+  local loaded,track=pcall(function()return animator:LoadAnimation(animation)end)
+  if not loaded or mine~=flowEmoteGeneration or not cE then if loaded and track then track:Destroy()end animation:Destroy()return end
+  flowEmoteAnimation=animation flowEmoteTrack=track track.Priority=Enum.AnimationPriority.Action4 track.Looped=true track:Play(0)
+ end)
+end
 local function gpb(n)n=n:lower()local e,p={},{}for _,x in ipairs(P:GetPlayers())do if x~=pl then local a=x.Name:lower()local b=x.DisplayName:lower()if a==n or b==n then table.insert(e,x)elseif a:find(n,1,true)or b:find(n,1,true)then table.insert(p,x)end end end return #e>0 and e or p end
 if pg:FindFirstChild("NaNFlingGUI")then pg.NaNFlingGUI:Destroy()end
 local sg=Instance.new("ScreenGui")sg.Name="NaNFlingGUI"sg.ResetOnSpawn=false sg.ZIndexBehavior=Enum.ZIndexBehavior.Sibling sg.Parent=pg
@@ -662,7 +685,7 @@ local sl=Instance.new("TextLabel")sl.Size=UDim2.new(1,0,0,30)sl.Position=UDim2.n
 local rail=Instance.new("Frame")rail.Size=UDim2.new(1,-24,0,80)rail.Position=UDim2.new(0,12,0,66)rail.BackgroundColor3=Color3.fromRGB(3,14,10)rail.BorderSizePixel=0 rail.Parent=mf mc(8,rail)ms(Color3.fromRGB(20,103,70),1,rail)
 local railAccent=Instance.new("Frame")railAccent.Size=UDim2.new(0,4,1,-14)railAccent.Position=UDim2.new(0,0,0,7)railAccent.BackgroundColor3=C.CYAN railAccent.BorderSizePixel=0 railAccent.Parent=rail mc(2,railAccent)mg(C.CYAN,C.PURPLE,90,railAccent)
 local railTitle=Instance.new("TextLabel")railTitle.Size=UDim2.new(0,180,0,18)railTitle.Position=UDim2.new(0,12,0,4)railTitle.BackgroundTransparency=1 railTitle.Text="CONTROLES"railTitle.TextColor3=C.GREY railTitle.TextSize=11 railTitle.Font=Enum.Font.RobotoMono railTitle.TextXAlignment=Enum.TextXAlignment.Left railTitle.Parent=rail
-ct.Size=UDim2.new(1,-24,1,-166)ct.Position=UDim2.new(0,12,0,154)ct.CanvasSize=UDim2.new(0,0,0,306)ct.ScrollBarThickness=3
+ct.Size=UDim2.new(1,-24,1,-166)ct.Position=UDim2.new(0,12,0,154)ct.CanvasSize=UDim2.new(0,0,0,350)ct.ScrollBarThickness=3
 il.Text="CONFIGURACIÓN"
 flB.Parent=rail flB.Size=UDim2.new(0,154,0,42)flB.Position=UDim2.new(0,10,0,29)flB.TextWrapped=true flB.TextSize=12
 skipB.Parent=rail skipB.Size=UDim2.new(0,148,0,42)skipB.Position=UDim2.new(0,174,0,29)skipB.Text="SIGUIENTE"skipB.TextColor3=C.CYAN skipB.BackgroundColor3=Color3.fromRGB(5,33,27)skipB.TextWrapped=true skipB.TextSize=12
@@ -682,9 +705,9 @@ updateCommandLayout=function()
  end
 end
 updateCommandLayout()
-resetFrame.Parent=ct resetFrame.Size=UDim2.new(.48,0,0,30)resetFrame.Position=UDim2.new(0,0,0,274)
+resetFrame.Parent=ct resetFrame.Size=UDim2.new(.48,0,0,30)resetFrame.Position=UDim2.new(0,0,0,318)
 resetLabel.Size=UDim2.new(1,-12,1,0)resetLabel.Position=UDim2.new(0,6,0,0)resetLabel.TextSize=10 resetLabel.TextWrapped=false
-sl.Parent=ct sl.Size=UDim2.new(.5,-4,0,30)sl.Position=UDim2.new(.5,4,0,274)sl.TextSize=10 sl.TextWrapped=false
+sl.Parent=ct sl.Size=UDim2.new(.5,-4,0,30)sl.Position=UDim2.new(.5,4,0,318)sl.TextSize=10 sl.TextWrapped=false
 modoBtn.Size=UDim2.new(.49,-4,0,34)modoBtn.Position=UDim2.new(0,0,0,70)
 sTog.Size=UDim2.new(.51,-4,0,34)sTog.Position=UDim2.new(.49,4,0,70)
 modoBtn.Visible=false
@@ -700,6 +723,13 @@ local giftButton=Instance.new("TextButton")giftButton.Size=UDim2.new(1,0,0,36)gi
 local giftLabel=Instance.new("TextLabel")giftLabel.Size=UDim2.new(1,-76,1,0)giftLabel.Position=UDim2.new(0,12,0,0)giftLabel.BackgroundTransparency=1 giftLabel.Text="REGALOS SCHOOLBAG"giftLabel.TextColor3=C.GREY giftLabel.TextSize=11 giftLabel.Font=Enum.Font.GothamBold giftLabel.TextXAlignment=Enum.TextXAlignment.Left giftLabel.Parent=giftButton
 local giftSwitch=Instance.new("Frame")giftSwitch.Size=UDim2.new(0,48,0,24)giftSwitch.Position=UDim2.new(1,-60,.5,-12)giftSwitch.BackgroundColor3=Color3.fromRGB(35,48,43)giftSwitch.BorderSizePixel=0 giftSwitch.Parent=giftButton mc(12,giftSwitch)
 local giftKnob=Instance.new("Frame")giftKnob.Size=UDim2.new(0,18,0,18)giftKnob.Position=UDim2.new(0,3,.5,-9)giftKnob.BackgroundColor3=C.GREY giftKnob.BorderSizePixel=0 giftKnob.Parent=giftSwitch mc(9,giftKnob)
+local checkpointFrame=Instance.new("Frame")checkpointFrame.Size=UDim2.new(1,0,0,36)checkpointFrame.Position=UDim2.new(0,0,0,274)checkpointFrame.BackgroundColor3=C.PANEL checkpointFrame.BorderSizePixel=0 checkpointFrame.Parent=ct mc(9,checkpointFrame)ms(C.STROKE,1,checkpointFrame)
+local checkpointSave=Instance.new("TextButton")checkpointSave.Size=UDim2.new(.44,-4,1,0)checkpointSave.BackgroundTransparency=1 checkpointSave.Text="GUARDAR"checkpointSave.TextColor3=C.GREEN checkpointSave.TextSize=11 checkpointSave.Font=Enum.Font.GothamBold checkpointSave.BorderSizePixel=0 checkpointSave.Parent=checkpointFrame
+local checkpointGo=Instance.new("TextButton")checkpointGo.Size=UDim2.new(.26,-4,1,0)checkpointGo.Position=UDim2.new(.44,4,0,0)checkpointGo.BackgroundColor3=Color3.fromRGB(19,30,47)checkpointGo.Text="IR"checkpointGo.TextColor3=C.CYAN checkpointGo.TextSize=11 checkpointGo.Font=Enum.Font.GothamBold checkpointGo.BorderSizePixel=0 checkpointGo.Parent=checkpointFrame mc(7,checkpointGo)
+local checkpointDelete=Instance.new("TextButton")checkpointDelete.Size=UDim2.new(.30,-4,1,0)checkpointDelete.Position=UDim2.new(.70,4,0,0)checkpointDelete.BackgroundColor3=Color3.fromRGB(49,24,35)checkpointDelete.Text="ELIMINAR"checkpointDelete.TextColor3=Color3.fromRGB(255,117,135)checkpointDelete.TextSize=10 checkpointDelete.Font=Enum.Font.GothamBold checkpointDelete.BorderSizePixel=0 checkpointDelete.Parent=checkpointFrame mc(7,checkpointDelete)
+checkpointSave.MouseButton1Click:Connect(function()if manualCheckpoint then nt("CHECKPOINT","elimina el actual antes de guardar otro",2)return end local root=grp()if not root then nt("CHECKPOINT","HRP no disponible",2)return end manualCheckpoint=root.CFrame checkpointSave.Text="GUARDADO"checkpointSave.TextColor3=C.WHITE nt("CHECKPOINT","posición guardada",2)end)
+checkpointGo.MouseButton1Click:Connect(function()if not manualCheckpoint then nt("CHECKPOINT","no hay un punto guardado",2)return end local root=grp()if not root then nt("CHECKPOINT","HRP no disponible",2)return end local wasAnchored=root.Anchored root.Anchored=true root.AssemblyLinearVelocity=Vector3.zero root.AssemblyAngularVelocity=Vector3.zero root.CFrame=manualCheckpoint R.Heartbeat:Wait()root.CFrame=manualCheckpoint root.AssemblyLinearVelocity=Vector3.zero root.AssemblyAngularVelocity=Vector3.zero root.Anchored=wasAnchored nt("CHECKPOINT","traslado completado",2)end)
+checkpointDelete.MouseButton1Click:Connect(function()if not manualCheckpoint then nt("CHECKPOINT","no hay un punto guardado",2)return end manualCheckpoint=nil checkpointSave.Text="GUARDAR"checkpointSave.TextColor3=C.GREEN nt("CHECKPOINT","punto eliminado; puedes guardar uno nuevo",2)end)
 for _,node in ipairs(mf:GetDescendants())do
  if node:IsA("TextLabel")or node:IsA("TextButton")or node:IsA("TextBox")then
   if node:IsA("TextButton")or node:IsA("TextBox")then node.Font=Enum.Font.GothamBold else node.Font=Enum.Font.RobotoMono end
@@ -1340,6 +1370,7 @@ flB.MouseButton1Click:Connect(function()
 if cE then
  cToken=cToken+1
  setContinuousState(false)
+ stopFlowEmote()
  activeTarget=nil
 stopTargetPerspective()
 stopFollow()
@@ -1364,50 +1395,48 @@ local origin=startRoot.CFrame
 local originalPlatformStand=startHumanoid.PlatformStand
 local originalRootAnchored=startRoot.Anchored
 local returningToOrigin=false
+local selfRespawnVersion=0
 local function restoreActivationOrigin()
  if returningToOrigin then return end
- local currentCharacter=gc()
- local currentRoot=currentCharacter and currentCharacter:FindFirstChild("HumanoidRootPart")
- if not currentRoot or not currentRoot.Parent then return end
  returningToOrigin=true
+ local currentRoot=nil
+ repeat
+  local currentCharacter=gc()
+  local currentHumanoid=currentCharacter and currentCharacter:FindFirstChildOfClass("Humanoid")
+  local candidate=currentCharacter and currentCharacter:FindFirstChild("HumanoidRootPart")
+  if candidate and candidate.Parent and currentHumanoid and currentHumanoid.Health>0 then currentRoot=candidate else R.Heartbeat:Wait()end
+ until currentRoot
  local wasAnchored=currentRoot.Anchored
- pcall(function()
-  currentRoot.Anchored=true
-  currentRoot.AssemblyLinearVelocity=Vector3.zero
-  currentRoot.AssemblyAngularVelocity=Vector3.zero
-  currentRoot.CFrame=origin
- end)
- R.Heartbeat:Wait()
- pcall(function()
-  currentRoot.CFrame=origin
-  currentRoot.AssemblyLinearVelocity=Vector3.zero
-  currentRoot.AssemblyAngularVelocity=Vector3.zero
-  currentRoot.Anchored=currentRoot==startRoot and originalRootAnchored or wasAnchored
- end)
+ for _=1,3 do
+  if not currentRoot.Parent then break end
+  pcall(function()currentRoot.Anchored=true currentRoot.AssemblyLinearVelocity=Vector3.zero currentRoot.AssemblyAngularVelocity=Vector3.zero currentRoot.CFrame=origin end)
+  R.Heartbeat:Wait()
+ end
+ pcall(function()currentRoot.CFrame=origin currentRoot.AssemblyLinearVelocity=Vector3.zero currentRoot.AssemblyAngularVelocity=Vector3.zero currentRoot.Anchored=currentRoot==startRoot and originalRootAnchored or wasAnchored end)
  returningToOrigin=false
 end
 activeReturnToOrigin=restoreActivationOrigin
+local selfRespawnConn=pl.CharacterAdded:Connect(function(character)
+ selfRespawnVersion+=1
+ stopFollow()
+ task.spawn(function()
+  local newRoot=character:WaitForChild("HumanoidRootPart")
+  if newRoot and cE and myToken==cToken then playFlowEmote()ss("personaje restaurado; retomando objetivo...")end
+ end)
+end)
 local originalPartState={}
 for _,part in ipairs(startCharacter:GetDescendants())do
 if part:IsA("BasePart")then originalPartState[part]={part.CanCollide,part.Massless}end
 end
 setContinuousState(true)
+playFlowEmote()
  nt("NaN CONTINUO",#initialTargets.." objetivo(s)",2)
 task.spawn(function()
  local targetIndex=1
  local function waitAtActivationPoint()
   stopTargetPerspective()
   stopFollow()
-  if startRoot and startRoot.Parent and startCharacter==gc()then
-   startRoot.Anchored=true
-   startRoot.AssemblyLinearVelocity=Vector3.zero
-   startRoot.AssemblyAngularVelocity=Vector3.zero
-   startRoot.CFrame=origin
-   R.Heartbeat:Wait()
-   startRoot.AssemblyLinearVelocity=Vector3.zero
-   startRoot.AssemblyAngularVelocity=Vector3.zero
-   startRoot.Anchored=originalRootAnchored
-  end
+  restoreActivationOrigin()
  end
  while cE and myToken==cToken do
   local targets=selectedTargetsSnapshot()
@@ -1418,6 +1447,7 @@ task.spawn(function()
   local target=targets[targetIndex]
   activeTarget=target selectedPlayer=target trackPlayerDeaths(target)updateResetLabel()
   local targetSkipVersion=skipTargetVersion
+  local targetSelfRespawnVersion=selfRespawnVersion
  local targetCharacter=target.Character
  local targetRootAtStart=targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
   if #targets>1 and(not targetCharacter or not targetCharacter.Parent or not targetRootAtStart or not targetRootAtStart.Parent)then
@@ -1443,7 +1473,7 @@ task.spawn(function()
  startTargetPerspective(target)
  local targetMonitor=R.Heartbeat:Connect(function()
   if not cE or myToken~=cToken then return end
-   if target.Parent~=P or not selectedPlayerIds[target.UserId]or target.Character~=targetCharacter or not targetCharacter.Parent or not targetRootAtStart.Parent or targetCharacter:FindFirstChild("HumanoidRootPart")~=targetRootAtStart then
+   if selfRespawnVersion~=targetSelfRespawnVersion or target.Parent~=P or not selectedPlayerIds[target.UserId]or target.Character~=targetCharacter or not targetCharacter.Parent or not targetRootAtStart.Parent or targetCharacter:FindFirstChild("HumanoidRootPart")~=targetRootAtStart then
    cycleLost=true
    stopFollow()
    ss("objetivo reinició o perdió HRP: restaurando...")
@@ -1467,6 +1497,7 @@ task.spawn(function()
  end
  cCleaning=true
   local skipped=skipTargetVersion~=targetSkipVersion
+  local selfRestarted=selfRespawnVersion~=targetSelfRespawnVersion
  if targetMonitor then targetMonitor:Disconnect()targetMonitor=nil end
  stopTargetPerspective()
  stopFollow()
@@ -1498,12 +1529,13 @@ task.spawn(function()
    pcall(function()startHumanoid:Move(Vector3.zero)end)
    pcall(function()sethiddenproperty(startHumanoid,"MoveDirectionInternal",Vector3.zero)end)
   end
-   if not placementDone or not cE or myToken~=cToken then startRoot.CFrame=origin end
   R.Heartbeat:Wait()
   startRoot.AssemblyLinearVelocity=Vector3.zero
   startRoot.AssemblyAngularVelocity=Vector3.zero
   startRoot.Anchored=originalRootAnchored
  end
+ local resumeAfterSelfReset=selfRestarted and cE and myToken==cToken
+ if(not placementDone and not resumeAfterSelfReset)or not cE or myToken~=cToken then restoreActivationOrigin()end
  cCleaning=false
   if placementDone then
    targetIndex=targetIndex+1
@@ -1513,14 +1545,17 @@ task.spawn(function()
    ss("objetivo omitido; avanzando...")
   elseif target.Parent~=P or not selectedPlayerIds[target.UserId]then
    targetIndex=targetIndex+1
+  elseif selfRestarted and cE and myToken==cToken then
+   ss("retomando objetivo tras reinicio...")
   elseif cE and myToken==cToken then ss("esperando que reaparezca "..target.Name.."...")end
 end
 cCleaning=false
  activeTarget=nil
 stopTargetPerspective()
 restoreActivationOrigin()
+if selfRespawnConn then selfRespawnConn:Disconnect()selfRespawnConn=nil end
 if activeReturnToOrigin==restoreActivationOrigin then activeReturnToOrigin=nil end
-if myToken==cToken then setContinuousState(false)end
+if myToken==cToken then setContinuousState(false)stopFlowEmote()end
 ss("idle")
 end)
 end)
@@ -1536,6 +1571,7 @@ stopB.MouseButton1Click:Connect(function()
 stopTargetPerspective()
 Extras.StopGift()
 cToken=cToken+1 setContinuousState(false)
+stopFlowEmote()
 stopFollow()
 local returnNow=activeReturnToOrigin
 clearHeldObjectThenReturn(returnNow)
@@ -1556,6 +1592,7 @@ stopTargetPerspective()
 Extras.Close()
 confirmYes.Text="CERRANDO..."confirmNo.Active=false
 cToken=cToken+1 cE=false
+stopFlowEmote()
 stopFollow()
 local returnNow=activeReturnToOrigin
 clearHeldObjectThenReturn(returnNow)
