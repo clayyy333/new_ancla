@@ -222,8 +222,37 @@ return function(context)
 		for _,name in ipairs(TARGETS) do if model.Name:find(name) then return true end end
 		return false
 	end
+	local function noSitOwnsHumanoidState()
+		return NoSitAnchorCore and (NoSitAnchorCore.Running or NoSitAnchorCore.Starting)
+	end
+	local function removeExternalSeatLinksOnly()
+		local character=player.Character
+		if not character then return end
+		for _,part in ipairs(character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				for _,joint in ipairs(part:GetJoints()) do
+					if joint.Name=="SeatWeld" or externalLinkTouchesCharacter(joint,character) then
+						pcall(function() joint:Destroy() end)
+					end
+				end
+			end
+		end
+		local humanoid=character:FindFirstChildOfClass("Humanoid")
+		local seat=humanoid and humanoid.SeatPart
+		if seat then
+			for _,link in ipairs(seat:GetDescendants()) do
+				if link.Name=="SeatWeld" and externalLinkTouchesCharacter(link,character) then
+					pcall(function() link:Destroy() end)
+				end
+			end
+		end
+	end
 	local function antiSeat()
 		if not Core.AntiSeatEnabled then return end
+		if noSitOwnsHumanoidState() then
+			removeExternalSeatLinksOnly()
+			return
+		end
 		local character=player.Character
 		local humanoid=character and character:FindFirstChildOfClass("Humanoid")
 		local root=character and character:FindFirstChild("HumanoidRootPart")
@@ -359,6 +388,11 @@ return function(context)
 	end)
 	connections[#connections+1]=Workspace.DescendantAdded:Connect(function(obj)
 		if not Core.AntiSeatEnabled or obj.Name~="SeatWeld" then return end
+		if noSitOwnsHumanoidState() then
+			local character=player.Character
+			if externalLinkTouchesCharacter(obj,character) then pcall(function() obj:Destroy() end) end
+			return
+		end
 		local model=obj:FindFirstAncestorOfClass("Model")
 		if model and isTarget(model) then pcall(function() obj:Destroy() end) end
 	end)
@@ -402,7 +436,12 @@ return function(context)
 		antiSeat()
 	end)
 	connections[#connections+1]=RunService.Heartbeat:Connect(function()
-		if not Core.HeartbeatEnabled or not Core.AnclaEnabled then return end
+		if not Core.HeartbeatEnabled then return end
+		if noSitOwnsHumanoidState() then
+			if NoSitAnchorCore.Reinforce then NoSitAnchorCore:Reinforce() end
+			return
+		end
+		if not Core.AnclaEnabled then return end
 		local root=getRoot()
 		if root and Core.Checkpoint then
 			root.CFrame=Core.Checkpoint

@@ -365,6 +365,13 @@ function Core:ReplaceEmote(id)
  end)
  return true
 end
+function Core:Reinforce()
+ if not alive or not(self.Running or self.Starting)then return false end
+ applyPhysicalDefense()
+ applyHumanoidDefense()
+ applyVirtualSit()
+ return true
+end
 function Core:Stop()
  generation=generation+1
  virtualSitOn=false
